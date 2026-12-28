@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ديار | نموذج عرض لفرع تركيا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Gulzar&family=Zain:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css">
+<script src="./app.js" defer></script>
+</head>
+<body>
+<div class="notice">تصور مبدئي لفرع تركيا — نموذج عرض</div>
+
+<header class="wrap top">
+  <a class="logo" href="#top" aria-label="ديار، أعلى الصفحة">ديار</a>
+  <nav aria-label="أقسام الصفحة">
+    <a href="#ready">القطع الجاهزة</a>
+    <a href="#order">اطلب لوحتك</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <div class="hero-piece">
+      <canvas id="heroCanvas" aria-hidden="true"></canvas>
+      <h1 class="hero-text">
+        <span class="big">لوحات ديار تزيّن ديارك</span><span class="vh"> — </span>
+        <span class="small">حيث يلتقي الخط العربي الأصيل بجمال السجاد</span>
+      </h1>
+    </div>
+    <div class="hero-foot">
+      <a class="btn" href="#order">صمّم لوحتك</a>
+      <a class="btn quiet" href="#ready">شاهد القطع الجاهزة</a>
+      <p>من إسطنبول، بالتجزئة وبالجملة</p>
+    </div>
+  </section>
+
+  <section class="gallery" id="ready">
+    <div class="wrap">
+      <h2>القطع الجاهزة</h2>
+      <p class="lead">اختر قطعة كما هي، أو ابدأ منها وغيّر العبارة والسجادة والإطار.</p>
+      <div class="shelf" id="shelf"></div>
+    </div>
+  </section>
+
+  <section class="order wrap" id="order">
+    <h2>اطلب لوحتك حسب الطلب</h2>
+    <p class="lead">كل اختيار يظهر على اللوحة وفي السعر مباشرة.</p>
+    <p class="prefill" id="prefill" role="status" hidden></p>
+
+    <form id="form" novalidate>
+      <div class="studio">
+        <div class="preview">
+          <div class="wall"><div class="fit" id="fit"><canvas id="live" role="img"></canvas></div></div>
+          <div class="pricebar">
+            <span>السعر تقديري للتأكيد</span>
+            <strong><bdi id="priceTop" aria-live="polite"></bdi></strong>
+          </div>
+          <p class="hint">المعاينة تقريبية. المتجر يعتمد شكل الخط والنقشة النهائي معك قبل التنفيذ.</p>
+        </div>
+
+        <div>
+          <div class="group">
+            <label for="phrase">العبارة</label>
+            <textarea id="phrase" rows="2" maxlength="80" aria-describedby="phraseErr phraseHelp"></textarea>
+            <div class="under"><span id="phraseHelp">اضغط Enter لبدء سطر جديد</span><bdi id="count" dir="ltr"></bdi></div>
+            <p class="err" id="phraseErr" hidden></p>
+            <div class="ideas" id="ideas" aria-label="عبارات مقترحة"></div>
+          </div>
+          <fieldset class="group"><legend>شكل اللوحة</legend><div class="opts" id="shapeOpts"></div></fieldset>
+          <fieldset class="group"><legend>نقشة السجاد</legend><div class="opts two" id="themeOpts"></div></fieldset>
+          <fieldset class="group"><legend>الإطار</legend><div class="opts two" id="frameOpts"></div></fieldset>
+          <fieldset class="group"><legend>المقاس</legend><div class="opts" id="sizeOpts"></div></fieldset>
+          <fieldset class="group"><legend>نوع الطلب</legend><div class="opts two" id="typeOpts"></div></fieldset>
+          <div class="group">
+            <label for="qty">الكمية</label>
+            <div class="qty">
+              <button type="button" id="plus" aria-label="زيادة الكمية">+</button>
+              <input type="text" id="qty" inputmode="numeric" autocomplete="off">
+              <button type="button" id="minus" aria-label="إنقاص الكمية">−</button>
+            </div>
+            <p class="hint" id="qtyHint"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="details" id="details">
+        <div>
+          <h3>بياناتك</h3>
+          <div class="fields">
+            <div class="field"><label for="name">الاسم</label><input type="text" id="name" maxlength="80" autocomplete="name" aria-describedby="nameErr"><p class="err" id="nameErr" hidden></p></div>
+            <div class="field"><label for="phone">رقم الجوال في تركيا</label><input type="tel" id="phone" maxlength="24" dir="ltr" autocomplete="tel" placeholder="05XX XXX XX XX" aria-describedby="phoneErr"><p class="err" id="phoneErr" hidden></p></div>
+            <div class="field wide"><label for="city">المدينة</label><select id="city" aria-describedby="cityErr"><option value="">اختر المدينة</option></select><p class="err" id="cityErr" hidden></p></div>
+            <div class="field wide" id="cityOtherBox" hidden><label for="cityOther">اسم المدينة</label><input type="text" id="cityOther" maxlength="60" aria-describedby="cityOtherErr"><p class="err" id="cityOtherErr" hidden></p></div>
+            <div class="field wide"><label for="notes">ملاحظات (اختياري)</label><textarea id="notes" rows="3" maxlength="400" placeholder="مثلًا: هدية، أو درجة لون معيّنة"></textarea></div>
+          </div>
+        </div>
+        <div class="bill">
+          <h3>ملخص السعر</h3>
+          <dl class="rows" id="bill"></dl>
+          <button class="btn" type="submit">تابع إلى تأكيد الدفع التجريبي</button>
+        </div>
+      </div>
+    </form>
+  </section>
+</main>
+
+<footer><div class="wrap">
+  <span class="logo">ديار</span>
+  <p>هذه الصفحة تصور مبدئي للعرض على المتجر. القطع والمقاسات والأسعار أمثلة تقديرية، ولا تتم عبرها أي عملية دفع.</p>
+</div></footer>
+
+<dialog id="pay" aria-labelledby="payTitle">
+  <div class="sheet" id="stepPay">
+    <h2 id="payTitle" tabindex="-1">تأكيد الدفع <span class="tag">(نموذج تجريبي — لا يوجد دفع حقيقي)</span></h2>
+    <dl class="rows" id="payRows"></dl>
+    <p class="fake">هنا يضيف المتجر لاحقًا وسيلة الدفع التي يعتمدها. لا تُدخل أي بيانات بنكية.</p>
+    <div class="actions">
+      <button class="btn" type="button" id="confirm">أكّد تجريبيًا وأرسل الطلب</button>
+      <button class="btn quiet" type="button" id="back">ارجع للتعديل</button>
+    </div>
+  </div>
+  <div class="sheet" id="stepDone" hidden>
+    <h2 id="doneTitle" tabindex="-1"></h2>
+    <p class="status" id="status" role="status"></p>
+    <dl class="rows" id="doneRows"></dl>
+    <textarea id="copyBox" readonly aria-label="ملخص الطلب" hidden></textarea>
+    <div class="actions">
+      <button class="btn" type="button" id="retry" hidden>أعد إرسال الطلب</button>
+      <button class="btn" type="button" id="copy">نسخ ملخص الطلب</button>
+      <button class="btn quiet" type="button" id="again">ابدأ طلبًا جديدًا</button>
+    </div>
+  </div>
+</dialog>
+
+</body>
+</html>
