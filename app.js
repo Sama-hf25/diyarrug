@@ -5,6 +5,9 @@
 // الصق هنا رابط Web App من Google Apps Script (ينتهي بـ /exec)
 const SHEETS_WEB_APP_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
 
+// رقم واتساب المتجر بالصيغة الدولية وبلا رموز، مثل 905XXXXXXXXX. إذا بقي فارغًا يختار الزائر جهة الاتصال بنفسه
+const STORE_WHATSAPP = "";
+
 // كل الأسعار أمثلة افتراضية بالليرة التركية، وليست أسعار المتجر
 const PRICING = {
   size: { s: 1450, m: 2250, l: 3400 },
@@ -24,11 +27,20 @@ const THEMES = { burgundy: "سجاد عنّابي كلاسيكي", navy: "كحل
 const FRAMES = { walnut: "خشب جوزي داكن", gold: "ذهبي معتّق" };
 const TYPES  = { retail: "تجزئة", wholesale: "جملة" };
 
+// الأماكن المقترحة، وقطعة الأثاث التي يُقاس عليها في مشهد الغرفة
+const ROOMS = {
+  majlis:   { name: "المجلس",     ref: "كنبة عرضها 200 سم" },
+  bedroom:  { name: "غرفة النوم", ref: "سرير عرضه 170 سم" },
+  entrance: { name: "المدخل",     ref: "طاولة مدخل عرضها 120 سم" },
+  office:   { name: "المكتب",     ref: "مكتب عرضه 140 سم" }
+};
+const MAX_SAVED = 8;
+
 const READY = [
-  { id: "R1", text: "وما كان ربّك نسيًّا",                     shape: "h", theme: "burgundy", frame: "gold",   size: "m" },
-  { id: "R2", text: "ولسوف\nيعطيك\nربّك\nفترضى",               shape: "v", theme: "kilim",    frame: "walnut", size: "s" },
-  { id: "R3", text: "حاجةٌ في النفس يا ربّ\nفاقضها يا خير قاضٍ", shape: "q", theme: "navy",     frame: "walnut", size: "m" },
-  { id: "R4", text: "إنّ ربّي لطيفٌ لما يشاء",                 shape: "h", theme: "cream",    frame: "gold",   size: "l" }
+  { id: "R1", text: "وما كان ربّك نسيًّا",                     shape: "h", theme: "burgundy", frame: "gold",   size: "m", rooms: ["majlis", "entrance"] },
+  { id: "R2", text: "ولسوف\nيعطيك\nربّك\nفترضى",               shape: "v", theme: "kilim",    frame: "walnut", size: "s", rooms: ["bedroom", "entrance", "office"] },
+  { id: "R3", text: "حاجةٌ في النفس يا ربّ\nفاقضها يا خير قاضٍ", shape: "q", theme: "navy",     frame: "walnut", size: "m", rooms: ["office", "bedroom"] },
+  { id: "R4", text: "إنّ ربّي لطيفٌ لما يشاء",                 shape: "h", theme: "cream",    frame: "gold",   size: "l", rooms: ["majlis", "bedroom"] }
 ];
 const IDEAS  = ["وكلّ داجيةٍ يومًا لإشراق", "ربّ اشرح لي صدري", "على قدر أهل العزم تأتي العزائم"];
 const CITIES = ["إسطنبول","أنقرة","إزمير","بورصة","أنطاليا","غازي عنتاب","شانلي أورفا","هاتاي","مرسين","أضنة","قونية","قيصري","كوجالي","سكاريا","طرابزون","يالوفا","سامسون","إسكي شهير","ديار بكر","ماردين","كيليس","دنيزلي","موغلا","مانيسا","تكيرداغ"];
@@ -130,10 +142,10 @@ const WEAVERS = {
     }
   }
 };
-const rugCache = new Map();
-function weave(theme, w, h) {
-  const key = theme + w + "x" + h;
-  if (rugCache.has(key)) return rugCache.get(key);
+const rugCache = new Map(), fineCache = new Map();
+function weave(theme, w, h, fine) {      // fine: عقد أدقّ للنظر عن قرب
+  const key = theme + w + "x" + h, cache = fine ? fineCache : rugCache;
+  if (cache.has(key)) return cache.get(key);
   const pal = PALETTES[theme], small = makeCanvas(w, h), g = small.getContext("2d", { willReadFrequently: true });
   WEAVERS[theme](g, w, h, pal);
   const rgb = pal.map(c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)));
@@ -149,14 +161,21 @@ function weave(theme, w, h) {
     }
   }
   g.putImageData(img, 0, 0);
-  const K = 4, big = makeCanvas(w * K, h * K), b = big.getContext("2d");
+  const K = fine ? 10 : 4, big = makeCanvas(w * K, h * K), b = big.getContext("2d");
   b.imageSmoothingEnabled = false; b.drawImage(small, 0, 0, w * K, h * K);
   const knot = makeCanvas(K, K), kx = knot.getContext("2d");
   kx.fillStyle = "rgba(0,0,0,.2)"; kx.fillRect(0, K - 1, K, 1); kx.fillStyle = "rgba(0,0,0,.1)"; kx.fillRect(0, 0, 1, K);
   kx.fillStyle = "rgba(255,255,255,.1)"; kx.fillRect(1, 0, K - 1, 1);
+  if (fine) {                                                  // عقدة صوف مستديرة بشعيرات مائلة
+    kx.clearRect(0, 0, K, K);
+    const lump = kx.createRadialGradient(4.5, 3.8, 1, 5, 5, 7);
+    lump.addColorStop(0, "rgba(255,246,228,.24)"); lump.addColorStop(.5, "rgba(0,0,0,0)"); lump.addColorStop(1, "rgba(20,8,4,.5)");
+    kx.fillStyle = lump; kx.fillRect(0, 0, K, K);
+    kx.lineWidth = .8; [2.5, 5, 7.5].forEach((x, i) => { kx.strokeStyle = i & 1 ? "rgba(255,246,228,.16)" : "rgba(20,8,4,.17)"; kx.beginPath(); kx.moveTo(x - 1, 9); kx.lineTo(x + 1, 1); kx.stroke(); });
+  }
   b.fillStyle = b.createPattern(knot, "repeat"); b.fillRect(0, 0, w * K, h * K);
-  if (rugCache.size > 24) rugCache.clear();
-  rugCache.set(key, big);
+  if (cache.size >= (fine ? 2 : 24)) cache.clear();
+  cache.set(key, big);
   return big;
 }
 
@@ -165,7 +184,7 @@ const MOULD = {
   walnut: [[0,"#1F110A"],[.08,"#4A2D1D"],[.3,"#5D3A26"],[.62,"#412617"],[.86,"#331C11"],[1,"#170C07"]],
   gold:   [[0,"#51300F"],[.08,"#B37A33"],[.24,"#E3B469"],[.4,"#B37A35"],[.55,"#8A5420"],[.72,"#CF994C"],[.88,"#97622A"],[1,"#38200B"]]
 };
-function drawFrame(c, W, H, f, kind) {
+function drawFrame(c, W, H, f, kind, q = 1) {
   const sides = [
     { pts: [[0,0],[W,0],[W-f,f],[f,f]],         grad: [0,0,0,f],     len: W, horiz: true,  shade: 0 },
     { pts: [[W,0],[W,H],[W-f,H-f],[W-f,f]],     grad: [W,0,W-f,0],   len: H, horiz: false, shade: .1, at: W - f },
@@ -177,11 +196,11 @@ function drawFrame(c, W, H, f, kind) {
     c.save(); c.beginPath(); s.pts.forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.clip();
     const g = c.createLinearGradient(...s.grad); MOULD[kind].forEach(([o, col]) => g.addColorStop(o, col));
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const n = Math.round(s.len / 5);
+    const n = Math.round(s.len / 5 / q);
     for (let i = 0; i < n; i++) {
-      const a = rnd() * s.len, b = (s.at || 0) + rnd() * f, L = kind === "gold" ? 1 + rnd() * 5 : 20 + rnd() * 110;
+      const a = rnd() * s.len, b = (s.at || 0) + rnd() * f, L = q * (kind === "gold" ? 1 + rnd() * 5 : 20 + rnd() * 110);
       c.fillStyle = kind === "gold" ? `rgba(50,30,8,${.1 + rnd() * .3})` : (rnd() > .5 ? "rgba(20,9,4,.22)" : "rgba(170,115,78,.13)");
-      s.horiz ? c.fillRect(a, b, L, 1.2) : c.fillRect(b, a, 1.2, L);
+      s.horiz ? c.fillRect(a, b, L, 1.2 * q) : c.fillRect(b, a, 1.2 * q, L);
     }
     c.fillStyle = `rgba(0,0,0,${s.shade})`; c.fillRect(0, 0, W, H); c.restore();
   });
@@ -220,12 +239,12 @@ function fitText(c, text, maxW, maxH) {
 }
 
 const PLAQUE = { h: [.72, .46], v: [.5, .8], q: [.62, .56] };
-/* o: ratio, theme, frame, text, short(px), knots, plaque, progress(0..1), ghost */
+/* o: ratio, theme, frame, text, short(px), knots, plaque, progress(0..1), ghost, fine */
 function drawPiece(cv, o) {
-  const r = o.ratio, S = o.short || 560, W = Math.round(r >= 1 ? S * r : S), H = Math.round(r >= 1 ? S : S / r);
+  const r = o.ratio, S = o.short || (o.fine ? 1400 : 560), q = o.fine ? S / 560 : 1, W = Math.round(r >= 1 ? S * r : S), H = Math.round(r >= 1 ? S : S / r);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const c = cv.getContext("2d"), f = Math.round(S * (o.frameW || .085)), iw = W - 2 * f, ih = H - 2 * f;
-  const u = (o.knots || (r === 1 ? 190 : 150)) / Math.min(iw, ih), rug = weave(o.theme, Math.round(iw * u), Math.round(ih * u)), p = o.progress ?? 1;
+  const u = (o.knots || (r === 1 ? 190 : 150)) / Math.min(iw, ih), rug = weave(o.theme, Math.round(iw * u), Math.round(ih * u), o.fine), p = o.progress ?? 1;
   c.clearRect(0, 0, W, H);
   if (p < 1) {                                                  // خيوط السداة قبل النسج
     c.fillStyle = "#E4D8C2"; c.fillRect(f, f, iw, ih); c.fillStyle = "rgba(110,80,50,.25)";
@@ -237,10 +256,10 @@ function drawPiece(cv, o) {
   const [pw, ph] = o.plaque || [.7, .5], w = iw * pw, h = ih * ph, x = f + (iw - w) / 2, y = f + (ih - h) / 2;
   c.fillStyle = "#EBDCCD"; c.fillRect(x, y, w, h);
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-  const rnd = seeded(21); c.lineWidth = 1.1;
-  for (let i = 0; i < w * h / 700; i++) {                       // ألياف الورق
+  const rnd = seeded(21); c.lineWidth = 1.1 * q;
+  for (let i = 0; i < w * h / 700 / q / q; i++) {                       // ألياف الورق
     const a = x + rnd() * w, b = y + rnd() * h; c.strokeStyle = rnd() > .4 ? "rgba(255,252,245,.5)" : "rgba(165,125,100,.14)";
-    c.beginPath(); c.moveTo(a, b); c.quadraticCurveTo(a + rnd() * 18 - 9, b + rnd() * 18 - 9, a + rnd() * 34 - 17, b + rnd() * 26 - 13); c.stroke();
+    c.beginPath(); c.moveTo(a, b); c.quadraticCurveTo(a + (rnd() * 18 - 9) * q, b + (rnd() * 18 - 9) * q, a + (rnd() * 34 - 17) * q, b + (rnd() * 26 - 13) * q); c.stroke();
   }
   c.restore();
   c.strokeStyle = "#BF7C68"; c.lineWidth = Math.max(1.5, S * .004); c.strokeRect(x, y, w, h);
@@ -260,7 +279,7 @@ function drawPiece(cv, o) {
     const s = f * .35, g = c.createLinearGradient(a, b, a + dx * s, b + dy * s);
     g.addColorStop(0, "rgba(0,0,0,.42)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(a, b, dx ? s : iw, dy ? s : ih);
   });
-  drawFrame(c, W, H, f, o.frame);
+  drawFrame(c, W, H, f, o.frame, q);
 }
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const running = new WeakMap();
@@ -272,6 +291,106 @@ function weaveIn(cv, o, ms) {
     const k = Math.min(1, Math.max(0, (now - t0) / ms)); drawPiece(cv, { ...o, progress: 1 - (1 - k) ** 2 });
     if (k < 1) running.set(cv, requestAnimationFrame(tick));
   })(t0);
+}
+
+/* ============================================================
+   جدار المعاينة: القطعة، عن قرب، وفي الغرفة بالمقاس الحقيقي
+   ============================================================ */
+// رسوم الأثاث بالسنتيمتر: الصفر على الأرض، والسالب إلى أعلى
+const BOOKS = '<rect x="38" y="-81" width="26" height="5" fill="#6B1D2B"/><rect x="40" y="-86" width="22" height="5" fill="#4E7480"/><rect x="39" y="-90" width="24" height="4" fill="#C9A66B"/>';
+const FURNITURE = {
+  majlis: '<g fill="#A08D77"><rect x="-100" y="-85" width="200" height="60" rx="7"/></g><g fill="#B3A18B"><rect x="-90" y="-80" width="58" height="45" rx="6"/><rect x="-29" y="-80" width="58" height="45" rx="6"/><rect x="32" y="-80" width="58" height="45" rx="6"/></g><g fill="#8E7B66"><rect x="-104" y="-64" width="17" height="64" rx="6"/><rect x="87" y="-64" width="17" height="64" rx="6"/></g><rect x="-86" y="-46" width="172" height="30" rx="4" fill="#BDAC96"/><g transform="translate(-68 -56) rotate(-9)"><rect x="-16" y="-16" width="32" height="32" rx="4" fill="#6B1D2B"/><path d="M0-11 11 0 0 11-11 0z" fill="#D8B98E"/><path d="M0-6 6 0 0 6-6 0z" fill="#23304E"/></g><g transform="translate(69 -56) rotate(8)"><rect x="-16" y="-16" width="32" height="32" rx="4" fill="#1C2947"/><path d="M0-11 11 0 0 11-11 0z" fill="#C9B79A"/></g>',
+  bedroom: '<rect x="-85" y="-95" width="170" height="95" rx="4" fill="#4A2D1D"/><g fill="#5D3A26"><rect x="-79" y="-89" width="50" height="60"/><rect x="-25" y="-89" width="50" height="60"/><rect x="29" y="-89" width="50" height="60"/></g><g fill="#F4EDE0"><rect x="-74" y="-66" width="68" height="34" rx="11"/><rect x="6" y="-66" width="68" height="34" rx="11"/></g><rect x="-85" y="-46" width="170" height="46" rx="6" fill="#DCCBB2"/><rect x="-85" y="-46" width="170" height="5" rx="2" fill="#9A5A50"/>',
+  entrance: '<g fill="#3C2418"><rect x="-60" y="-82" width="120" height="5"/><rect x="-55" y="-77" width="110" height="13"/><rect x="-55" y="-64" width="5" height="64"/><rect x="50" y="-64" width="5" height="64"/></g><circle cx="0" cy="-70.500" r="1.600" fill="#C9A66B"/><path d="M-57-82c-4-8-2-13 2-17h6c4 4 6 9 2 17z" fill="#4E7480"/><g stroke="#6F7550" stroke-width="1.200" fill="none"><path d="M-52-99q-1-14-7-23M-52-99q1-13 4-22"/></g><g fill="#7E8A6A"><ellipse cx="-58" cy="-117" rx="2" ry="4.500" transform="rotate(-30 -58 -117)"/><ellipse cx="-53" cy="-111" rx="1.800" ry="4.500" transform="rotate(40 -53 -111)"/><ellipse cx="-49" cy="-119" rx="1.800" ry="4.500" transform="rotate(15 -49 -119)"/><ellipse cx="-56" cy="-106" rx="1.800" ry="4" transform="rotate(-50 -56 -106)"/></g><path d="M30-88h24q-2 6-8 6h-8q-6 0-8-6z" fill="#9A7230"/>',
+  office: '<g fill="#5D3A26"><rect x="-70" y="-76" width="140" height="5"/><rect x="-66" y="-71" width="6" height="71"/><rect x="60" y="-71" width="6" height="71"/><rect x="24" y="-71" width="36" height="24"/></g><rect x="37" y="-60" width="10" height="1.600" fill="#C9A66B"/>' + BOOKS + '<rect x="-20" y="-77.500" width="34" height="1.500" fill="#F4EDE0"/><path d="M-60-76h10v-7a5 5 0 0 0-10 0z" fill="#8F3A43"/><path d="M-57-85l-2-13M-54-85l2-11" stroke="#3C2418" stroke-width="1.200"/>'
+};
+const LAMP = '<path d="M-141-150h2V0h-2z" fill="#3C2418"/><path class="shade" d="M-149-168h18l6 24h-30z"/>';
+const VIEWS = { piece: "القطعة", close: "عن قرب", room: "في الغرفة" };
+const SHOWN = 145, BELOW = 40, HANG = 140;    // يظهر من ارتفاع 40 إلى 185 سم، ومنتصف اللوحة على 140 سم
+const walls = [];
+let room = "", light = "day";
+
+function segment(box, name, list, current, onPick) {
+  Object.entries(list).forEach(([val, label]) => {
+    const l = document.createElement("label"), i = document.createElement("input"), t = document.createElement("span");
+    i.type = "radio"; i.name = name; i.value = val; i.checked = val === current; t.textContent = label;
+    i.addEventListener("change", () => onPick(val)); l.append(i, t); box.append(l);
+  });
+}
+function setLight(v) {
+  light = v;
+  walls.forEach(w => { w.scene.dataset.light = v; w.host.querySelector(`input[value=${v}]`).checked = true; });
+}
+function makeWall(host, id, view, labels) {
+  host.innerHTML = `<div class="scene" data-light="day"><div class="sun"></div><svg class="room" viewBox="-200 -185 400 145" aria-hidden="true"></svg><canvas role="img"></canvas><i class="ghost"></i><i class="ghost"></i><div class="dusk"></div><div class="glow"></div><bdi class="dim" aria-hidden="true"></bdi></div>
+    <div class="tools"><fieldset class="seg"><legend class="vh">طريقة العرض</legend></fieldset><fieldset class="seg"><legend class="vh">الإضاءة</legend></fieldset></div><p class="hint" role="status"></p>`;
+  const scene = host.querySelector(".scene"), cv = scene.querySelector("canvas"), [viewBox, lightBox] = host.querySelectorAll(".seg");
+  const w = { host, scene, cv, view, pan: [.2, .2], design: null, sharp: false };
+
+  w.draw = animate => {
+    const o = pieceOf(w.design); w.sharp = w.view === "close";
+    if (animate && !w.sharp) weaveIn(cv, o, 650); else { cancelAnimationFrame(running.get(cv)); drawPiece(cv, { ...o, fine: w.sharp }); }
+  };
+  w.set = (design, animate) => { w.design = design; w.draw(animate); w.layout(); };
+  w.setView = v => {
+    w.view = v; if (v === "close") { w.pan = [.2, .2]; if (!w.sharp) w.draw(); }
+    viewBox.querySelector(`input[value=${v}]`).checked = true; w.layout();
+  };
+  w.layout = () => {
+    const d = w.design, W = scene.clientWidth, H = scene.clientHeight; if (!d || !W) return;
+    const sh = SHAPES[d.shape], r = sh.ratio, pad = Math.min(32, W * .05), bw = Math.min(W - 2 * pad, (H - 2 * pad) * r), bh = bw / r;
+    const pc = Math.min(H / SHOWN, W / 175), cm = s => sh.sizes[s].split("×").map(Number), midY = H - (HANG - BELOW) * pc;
+    let k = { s: .76, m: .88, l: 1 }[d.size], x = 0, y = 0;
+    if (w.view === "room") { k = cm(d.size)[0] * pc / bw; y = midY - H / 2; }
+    if (w.view === "close") {
+      k = Math.max(2.2, 900 / Math.min(bw, bh));
+      x = (.5 - w.pan[0]) * Math.max(0, bw * k - W + 2 * pad); y = (.5 - w.pan[1]) * Math.max(0, bh * k - H + 2 * pad);
+    }
+    Object.assign(cv.style, { width: bw + "px", height: bh + "px", left: (W - bw) / 2 + "px", top: (H - bh) / 2 + "px", transform: `translate(${x}px,${y}px) scale(${k})` });
+    scene.dataset.view = w.view;
+    const place = ROOMS[room] ? room : d.rooms ? d.rooms[0] : "majlis", svg = scene.querySelector(".room");
+    if (svg.dataset.place !== place) { svg.dataset.place = place; svg.innerHTML = LAMP + FURNITURE[place]; }
+    svg.style.width = 400 * pc + "px"; svg.style.height = SHOWN * pc + "px";
+    scene.style.setProperty("--mid", midY + "px"); scene.style.setProperty("--lamp", W / 2 - 140 * pc + "px"); scene.style.setProperty("--shade", H - (156 - BELOW) * pc + "px"); scene.style.setProperty("--cm", pc + "px");
+    const all = Object.keys(SIZES), bigger = all.slice(all.indexOf(d.size) + 1);   // لا نرسم المقاس الأصغر كي لا يقطع العبارة
+    scene.querySelectorAll(".ghost").forEach((g, i) => { g.hidden = !bigger[i]; if (g.hidden) return; const [a, b] = cm(bigger[i]); Object.assign(g.style, { width: a * pc + "px", height: b * pc + "px", left: W / 2 - a * pc / 2 + "px", top: midY - b * pc / 2 + "px" }); });
+    const dim = scene.querySelector(".dim"); dim.textContent = dims(d) + " سم"; dim.style.top = midY - cm("l")[1] * pc / 2 + "px";
+    if (w.view === "close") { scene.tabIndex = 0; scene.setAttribute("role", "group"); scene.setAttribute("aria-label", "النسيج عن قرب. حرّك المشهد بالأسهم، واضغط Esc للخروج"); }
+    else { scene.removeAttribute("tabindex"); scene.removeAttribute("role"); scene.removeAttribute("aria-label"); }
+    const hint = { piece: "اضغط على اللوحة لتقترب من النسيج.", close: "حرّك المؤشر أو اسحب بإصبعك. النسيج رسم تقريبي وليس صورة للقطعة.",
+      room: `اللوحة بمقاسها الحقيقي بالنسبة إلى ${ROOMS[place].ref}. ${bigger.length ? "المنقّط حولها: " + bigger.map(s => sh.sizes[s]).join(" ثم ") + " سم." : "هذا أكبر مقاس."}` }[w.view], el = host.querySelector(".hint");
+    if (el.textContent !== hint) el.textContent = hint;
+  };
+
+  const clamp = n => Math.min(1, Math.max(0, n));
+  const move = (a, b) => { w.pan = [clamp(a), clamp(b)]; scene.classList.add("panning"); w.layout(); };
+  let from = null, dragged = false;
+  scene.addEventListener("pointerdown", e => { dragged = false; if (w.view === "close" && e.pointerType !== "mouse") { from = [e.clientX, e.clientY, ...w.pan]; scene.setPointerCapture(e.pointerId); } });
+  scene.addEventListener("pointermove", e => {
+    if (w.view !== "close") return;
+    const b = scene.getBoundingClientRect();
+    if (e.pointerType === "mouse") return move((e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1]; if (Math.hypot(dx, dy) > 6) dragged = true;
+    if (dragged) move(from[2] - dx / b.width, from[3] - dy / b.height);
+  });
+  ["pointerup", "pointercancel"].forEach(n => scene.addEventListener(n, () => from = null));
+  scene.addEventListener("click", e => {
+    if (dragged) return;
+    if (w.view === "close") { scene.classList.remove("panning"); w.setView(w.home || "piece"); }
+    else if (e.target === cv) { w.home = w.view; scene.classList.remove("panning"); w.setView("close"); }
+  });
+  scene.addEventListener("keydown", e => {
+    if (w.view !== "close") return;
+    const d = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, -.12], ArrowDown: [0, .12] }[e.key];
+    if (d) { e.preventDefault(); move(w.pan[0] + d[0], w.pan[1] + d[1]); }
+    if (e.key === "Escape") { scene.classList.remove("panning"); w.setView(w.home || "piece"); viewBox.querySelector(":checked").focus(); }
+  });
+  segment(viewBox, id + "-view", VIEWS, view, v => { if (v === "close") w.home = w.view; scene.classList.remove("panning"); w.setView(v); });
+  segment(lightBox, id + "-light", labels, light, setLight);
+  new ResizeObserver(() => { scene.classList.add("still"); w.layout(); requestAnimationFrame(() => scene.classList.remove("still")); }).observe(scene);
+  walls.push(w);
+  return w;
 }
 
 /* ============================================================
@@ -307,25 +426,21 @@ function priceRows(s) {
   return rows;
 }
 
-function livePiece() {
-  const sh = SHAPES[state.shape], empty = !flat(state.text);
-  return { ratio: sh.ratio, theme: state.theme, frame: state.frame, plaque: PLAQUE[state.shape], text: empty ? "عبارتك هنا" : state.text, ghost: empty };
+function pieceOf(d) {
+  const empty = !flat(d.text);
+  return { ratio: SHAPES[d.shape].ratio, theme: d.theme, frame: d.frame, plaque: PLAQUE[d.shape], text: empty ? "عبارتك هنا" : d.text, ghost: empty };
 }
+const specOf = d => `لوحة ${SHAPES[d.shape].name}ة، ${dims(d)} سم، ${THEMES[d.theme]}، إطار ${FRAMES[d.frame]}`;
+let studio, viewer;
 function render(animate) {
-  const cv = $("live"), piece = livePiece();
-  if (animate) weaveIn(cv, piece, 650); else { cancelAnimationFrame(running.get(cv)); drawPiece(cv, piece); }
-  sizeLive();
-  cv.setAttribute("aria-label", `معاينة لوحة ${SHAPES[state.shape].name}ة، ${THEMES[state.theme]}، إطار ${FRAMES[state.frame]}، بعبارة: ${flat(state.text) || "لم تُكتب بعد"}`);
+  studio.set({ ...state }, animate);
+  studio.cv.setAttribute("aria-label", `معاينة لوحة ${SHAPES[state.shape].name}ة، ${THEMES[state.theme]}، إطار ${FRAMES[state.frame]}، بعبارة: ${flat(state.text) || "لم تُكتب بعد"}`);
   $("count").textContent = state.text.length + " / 80";
   $("priceTop").textContent = money(quote(state).total);
   fillRows($("bill"), priceRows(state));
   document.querySelectorAll("#sizeOpts small").forEach(el => el.textContent = SHAPES[state.shape].sizes[el.dataset.size] + " سم");
   $("qtyHint").textContent = state.type === "wholesale" ? `أقل كمية للجملة ${PRICING.wholesaleMin} قطع. الخصم 15%، ويصبح 22% من 20 قطعة.` : `للطلب من ${PRICING.wholesaleMin} قطع فأكثر، اختر «جملة» ليظهر الخصم.`;
-}
-function sizeLive() {                 // المقاس الأكبر يظهر أكبر على الجدار
-  const box = $("fit"), cv = $("live"), r = SHAPES[state.shape].ratio, k = { s: .76, m: .88, l: 1 }[state.size];
-  const w = Math.min(box.clientWidth, box.clientHeight * r) * k;
-  cv.style.width = w + "px"; cv.style.height = w / r + "px";
+  syncSaves();
 }
 
 /* ============================================================
@@ -355,7 +470,42 @@ function setQty(n) {
 }
 const digits = s => s.replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
 
+const BOOKMARK = '<svg viewBox="0 0 16 20" width="16" height="20" aria-hidden="true"><path d="M2 1.500h12v16.500l-6-4.500-6 4.500z" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"/></svg>';
+function useDesign(d) {                    // ينقل القطعة إلى قسم الطلب
+  Object.assign(state, { text: d.text, shape: d.shape, theme: d.theme, frame: d.frame, size: d.size, type: "retail", qty: 1 });
+  syncInputs(); clearErr("phrase"); render(true);
+  const n = $("prefill"), a = document.createElement("a"); a.href = "#details"; a.textContent = "أكمل بياناتك";
+  n.replaceChildren(isReady(d) ? `جهّزنا لك «${flat(d.text)}» كما هي. ` : `نقلنا «${flat(d.text)}» إلى طلبك، بمقاس ${dims(d)} سم. `, a, " أو عدّل ما تريد."); n.hidden = false;
+  $("order").scrollIntoView();
+}
+function showOnWall(d) {
+  viewer.set({ ...d }, false);
+  viewer.cv.setAttribute("aria-label", "معاينة " + specOf(d) + "، بعبارة: " + flat(d.text));
+  $("viewName").textContent = flat(d.text); $("viewName").style.font = unclearBa(d.text) ? "400 1.4rem/1.85 Gulzar," + RUQAA : "";
+  $("viewSpec").textContent = specOf(d); $("viewCost").textContent = money(quote({ ...d, type: "retail", qty: 1 }).unit);
+  document.querySelector(`input[name=viewSize][value=${d.size}]`).checked = true;
+  syncSaves();
+}
+function filterRooms(v) {
+  room = v; const shown = [];
+  document.querySelectorAll("#shelf .item").forEach((el, i) => { el.hidden = !!v && !READY[i].rooms.includes(v); if (!el.hidden) shown.push(i); });
+  // تبقى القطع بحجمها نفسه، ويُترك الفراغ في نهاية الرف
+  const fr = [1.75, .95, 1.2, 1.75], rest = fr.reduce((s, n) => s + n, 0) - shown.reduce((s, i) => s + fr[i], 0);
+  $("shelf").style.setProperty("--cols", shown.map(i => fr[i] + "fr").join(" ") + (rest > .01 ? ` ${rest}fr` : ""));
+  const n = shown.length;
+  $("roomCount").textContent = v ? `${n === 1 ? "قطعة واحدة" : n === 2 ? "قطعتان" : n + " قطع"} ${n === 2 ? "نقترحهما" : "نقترحها"} لـ${ROOMS[v].name.replace(/^ال/, "ل")}`.replace("لـل", "لل").replace("لـغ", "لغ") : "";
+  if (n && !shown.some(i => READY[i].text === viewer.design.text)) showOnWall(READY[shown[0]]); else viewer.layout();
+  studio.layout();
+}
+
 function build() {
+  studio = makeWall($("liveWall"), "live", "piece", { day: "نهار", evening: "مساء" });
+  viewer = makeWall($("viewWall"), "view", "room", { day: "ضوء النهار", evening: "مساء دافئ" });
+  segment($("roomFilter"), "roomFilter", { "": "الكل", ...Object.fromEntries(Object.entries(ROOMS).map(([k, r]) => [k, r.name])) }, "", filterRooms);
+  segment($("viewSizes"), "viewSize", SIZES, READY[0].size, v => showOnWall({ ...viewer.design, size: v }));
+  $("viewOrder").onclick = () => useDesign(viewer.design);
+  saveButton($("viewSave"), () => viewer.design, "احفظها في مختاراتك");
+  saveButton($("saveDesign"), () => state, "احفظ التصميم في مختاراتك");
   radios("shapeOpts", "shape", SHAPES, (l, v) => { const i = document.createElement("i"); [i.style.width, i.style.height] = SHAPES[v].icon.map(n => n + "px"); l.append(i); });
   radios("themeOpts", "theme", THEMES, (l, v) => { l.classList.add("sw"); const c = makeCanvas(520, 130), g = c.getContext("2d"), r = weave(v, 300, 150); g.drawImage(r, 80, 0, 760, 190, 0, 0, 520, 130); c.setAttribute("aria-hidden", "true"); l.append(c); });
   radios("frameOpts", "frame", FRAMES, (l, v) => { l.classList.add("sw"); const c = makeCanvas(520, 130); drawFrame(c.getContext("2d"), 640, 700, 130, v); c.setAttribute("aria-hidden", "true"); l.append(c); });
@@ -368,20 +518,17 @@ function build() {
 
   READY.forEach(r => {
     const el = document.createElement("article"); el.className = "item";
-    el.innerHTML = `<div class="stand"><canvas role="img"></canvas></div><div class="cap"><h3></h3><p class="spec"></p><p class="cost"><bdi></bdi> <small>تقديري</small></p><button type="button" class="btn">اطلب الجاهزة</button></div>`;
+    el.innerHTML = `<div class="stand"><canvas role="img"></canvas></div><div class="cap"><h3></h3><p class="spec"></p><p class="cost"><bdi></bdi> <small>تقديري</small></p><button type="button" class="btn quiet look">عاينها على الجدار</button><div class="pair"><button type="button" class="btn take">اطلب الجاهزة</button><button type="button" class="btn quiet save"></button></div></div>`;
     const name = flat(r.text);
     el.querySelector("canvas").setAttribute("aria-label", "لوحة بعبارة: " + name);
     el.querySelector("h3").textContent = name; if (unclearBa(name)) el.querySelector("h3").style.font = "400 1.3rem/1.85 Gulzar," + RUQAA;
     el.querySelector(".spec").textContent = `${dims(r)} سم، ${THEMES[r.theme]}، إطار ${FRAMES[r.frame]}`;
     el.querySelector("bdi").textContent = money(PRICING.size[r.size] + PRICING.frame[r.frame]);
-    const b = el.querySelector("button"); b.setAttribute("aria-label", "اطلب الجاهزة: " + name);
-    b.onclick = () => {
-      Object.assign(state, { text: r.text, shape: r.shape, theme: r.theme, frame: r.frame, size: r.size, type: "retail", qty: 1 });
-      syncInputs(); clearErr("phrase"); render(true);
-      const n = $("prefill"), a = document.createElement("a"); a.href = "#details"; a.textContent = "أكمل بياناتك";
-      n.replaceChildren(`جهّزنا لك «${name}» كما هي. `, a, " أو عدّل ما تريد."); n.hidden = false;
-      $("order").scrollIntoView();
-    };
+    const take = el.querySelector(".take"), look = el.querySelector(".look");
+    take.setAttribute("aria-label", "اطلب الجاهزة: " + name); take.onclick = () => useDesign(r);
+    look.setAttribute("aria-label", "عاينها على الجدار: " + name);
+    look.onclick = el.querySelector("canvas").onclick = () => { showOnWall(r); $("viewer").scrollIntoView(); };
+    saveButton(el.querySelector(".save"), () => r, "", name);
     el.querySelector("canvas")._piece = { ratio: SHAPES[r.shape].ratio, theme: r.theme, frame: r.frame, text: r.text, plaque: PLAQUE[r.shape] };
     $("shelf").append(el);
   });
@@ -394,13 +541,13 @@ function build() {
   ["name","phone","cityOther"].forEach(id => $(id).addEventListener("input", () => clearErr(id)));
   $("name").addEventListener("change", e => { e.target.value = cleanName(e.target.value); });
   $("phone").addEventListener("input", e => { const v = digits(e.target.value); if (v !== e.target.value) e.target.value = v; });
-  syncInputs();
+  syncInputs(); showOnWall(READY[0]); buildInquiry();
 }
 function heroPiece() {
   const narrow = matchMedia("(max-width:640px)").matches;
   return { ratio: narrow ? .86 : 2.25, theme: "burgundy", frame: "gold", short: narrow ? 760 : 900, knots: narrow ? 130 : 190, frameW: narrow ? .06 : .062, plaque: narrow ? [.68, .72] : [.76, .54] };
 }
-function drawAll() { document.querySelectorAll("#shelf canvas").forEach(c => drawPiece(c, c._piece)); render(); }
+function drawAll() { document.querySelectorAll("#shelf canvas").forEach(c => drawPiece(c, c._piece)); document.querySelectorAll("#picks canvas").forEach(c => drawPiece(c, c._piece)); viewer.draw(); render(); }
 
 /* ============================================================
    التحقق والدفع التجريبي والإرسال
@@ -426,11 +573,15 @@ function validate() {
   if (bad.length) $(bad[0][0]).focus();
   return !bad.length;
 }
+function newId(prefix) {
+  const d = new Date(), z = n => String(n).padStart(2, "0");
+  return `${prefix}-${String(d.getFullYear()).slice(2)}${z(d.getMonth() + 1)}${z(d.getDate())}-${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "X")}`;
+}
 let order = null;
 function newOrder() {
-  const q = quote(state), d = new Date(), z = n => String(n).padStart(2, "0");
+  const q = quote(state);
   return {
-    orderId: `DYR-${String(d.getFullYear()).slice(2)}${z(d.getMonth() + 1)}${z(d.getDate())}-${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "X")}`,
+    orderId: newId("DYR"),
     source: q.ready ? "قطعة جاهزة " + q.ready.id : "حسب الطلب",
     phrase: state.text.split("\n").map(flat).filter(Boolean).join(" / "),
     shape: SHAPES[state.shape].name, theme: THEMES[state.theme], frame: FRAMES[state.frame],
@@ -491,9 +642,110 @@ $("again").onclick = () => {
   syncInputs(); render(); $("prefill").hidden = true; $("pay").close(); $("order").scrollIntoView();
 };
 
+/* ============================================================
+   مختاراتك والاستفسار
+   ============================================================ */
+const PICKS_KEY = "diyar-picks";            // تُحفظ القطع والملاحظات في متصفح الزائر فقط، بلا اسم أو رقم
+const keyOf = d => [flat(d.text), d.shape, d.theme, d.frame, d.size].join("|");
+const validPick = p => p && typeof p.text === "string" && flat(p.text) && SHAPES[p.shape] && THEMES[p.theme] && FRAMES[p.frame] && SIZES[p.size];
+let picks = [];
+try { picks = (JSON.parse(localStorage.getItem(PICKS_KEY)) || []).filter(validPick).slice(0, MAX_SAVED).map(p => ({ ...p, text: p.text.slice(0, 80), place: ROOMS[p.place] ? p.place : "", note: String(p.note || "").slice(0, 120) })); } catch {}
+const keepPicks = () => { try { localStorage.setItem(PICKS_KEY, JSON.stringify(picks)); } catch {} };
+const saveButtons = [];
+
+function saveButton(btn, get, label, name) {
+  const word = document.createElement("span"); btn.innerHTML = BOOKMARK; btn.append(word);
+  const sync = () => {
+    const on = picks.some(p => keyOf(p) === keyOf(get()));
+    btn.setAttribute("aria-pressed", on);
+    word.textContent = label ? (on ? "محفوظة في مختاراتك" : label) : ""; word.hidden = !label;
+    if (name) { btn.setAttribute("aria-label", "احفظ في مختاراتك: " + name); btn.title = on ? "أزلها من مختاراتك" : "احفظها في مختاراتك"; }
+  };
+  btn.onclick = () => {
+    const d = get(), at = picks.findIndex(p => keyOf(p) === keyOf(d));
+    if (at >= 0) picks.splice(at, 1);
+    else if (!flat(d.text)) { setErr("phrase", "اكتب العبارة أولًا، ثم احفظ التصميم"); return $("phrase").focus(); }
+    else if (picks.length >= MAX_SAVED) { $("savedLead").textContent = `تتسع القائمة لـ${MAX_SAVED} قطع. أزل قطعة لتحفظ غيرها.`; return $("saved").scrollIntoView(); }
+    else picks.push({ text: d.text, shape: d.shape, theme: d.theme, frame: d.frame, size: d.size, place: room, note: "" });
+    keepPicks(); renderPicks();
+  };
+  saveButtons.push(sync);
+}
+function syncSaves() { saveButtons.forEach(f => f()); }
+
+function renderPicks() {
+  const n = picks.length;
+  $("savedCount").hidden = !n; $("savedCount").textContent = n; $("inquiry").hidden = !n;
+  $("savedLead").textContent = n ? "اكتب أين تتخيّل كل قطعة، وسنرتّب لك الاستفسار." : "لم تحفظ أي قطعة بعد. اضغط علامة الحفظ بجانب القطعة التي تعجبك، وستجدها هنا.";
+  $("picks").replaceChildren(...picks.map((p, i) => {
+    const li = document.createElement("li"), name = flat(p.text);
+    li.innerHTML = `<div class="thumb"><canvas aria-hidden="true"></canvas></div><div class="about"><h3></h3><p class="spec"></p><p class="cost"><bdi></bdi> <small>تقديري</small></p></div>
+      <div class="where"><label>المكان<select><option value="">لم أحدّد بعد</option></select></label><label>ملاحظة قصيرة<input type="text" maxlength="120" placeholder="مثلًا: فوق الكنبة"></label></div>
+      <div class="does"><button type="button" class="link edit">اطلبها أو عدّلها</button><button type="button" class="link drop">أزلها</button></div>`;
+    const cv = li.querySelector("canvas"); cv._piece = { ...pieceOf(p), short: 300 }; drawPiece(cv, cv._piece); cv.style.aspectRatio = SHAPES[p.shape].ratio;
+    li.querySelector("h3").textContent = name; if (unclearBa(name)) li.querySelector("h3").style.font = "400 1.3rem/1.85 Gulzar," + RUQAA;
+    li.querySelector(".spec").textContent = specOf(p); li.querySelector("bdi").textContent = money(quote({ ...p, type: "retail", qty: 1 }).unit);
+    const s = li.querySelector("select"), t = li.querySelector("input");
+    Object.entries(ROOMS).forEach(([k, r]) => s.append(new Option(r.name, k))); s.value = p.place; t.value = p.note;
+    s.onchange = () => { p.place = s.value; keepPicks(); writeLetter(); };
+    t.oninput = () => { p.note = t.value; keepPicks(); writeLetter(); };
+    const drop = li.querySelector(".drop"), edit = li.querySelector(".edit");
+    drop.setAttribute("aria-label", "أزل من مختاراتك: " + name); edit.setAttribute("aria-label", "اطلبها أو عدّلها: " + name);
+    drop.onclick = () => { picks.splice(i, 1); keepPicks(); renderPicks(); const next = $("picks").querySelectorAll(".drop"); (next[Math.min(i, next.length - 1)] || $("saved").querySelector("h2")).focus(); };
+    edit.onclick = () => useDesign(p);
+    return li;
+  }));
+  syncSaves(); writeLetter();
+}
+
+const priceOf = p => quote({ ...p, type: "retail", qty: 1 }).unit;
+const pickLines = () => picks.map((p, i) => [`${i + 1}. «${flat(p.text)}»`, specOf(p), p.place && "المكان: " + ROOMS[p.place].name, flat(p.note) && "ملاحظة: " + flat(p.note), "السعر التقديري: " + money(priceOf(p))].filter(Boolean).join("\n")).join("\n\n");
+const picksTotal = () => picks.reduce((s, p) => s + priceOf(p), 0);
+function inquiryText() {
+  const name = cleanName($("askName").value);
+  return ["السلام عليكم، أودّ الاستفسار عن " + (picks.length === 1 ? "هذه القطعة" : picks.length === 2 ? "هاتين القطعتين" : "هذه القطع") + " من ديار:", pickLines(),
+    [picks.length > 1 && "المجموع التقديري، قطعة من كل تصميم: " + money(picksTotal()), name && "الاسم: " + name, "الأسعار تقديرية من نموذج تجريبي، ويؤكدها المتجر."].filter(Boolean).join("\n")].join("\n\n");
+}
+function writeLetter() {
+  if (!picks.length) return;
+  const text = inquiryText(); $("letter").textContent = text; $("askStatus").hidden = true;
+  $("askWhatsapp").href = `https://wa.me/${STORE_WHATSAPP}?text=${encodeURIComponent(text)}`;
+}
+let lastAsk = { sign: "", id: "" };
+async function sendInquiry(btn) {
+  const name = cleanName($("askName").value), phone = normPhone($("askPhone").value), bad = [];
+  if (name.length < 2) bad.push(["askName", "اكتب اسمك"]);
+  if (!phone) bad.push(["askPhone", "اكتب رقم جوال تركي من 10 أرقام يبدأ بـ 5"]);
+  ["askName", "askPhone"].forEach(clearErr); bad.forEach(b => setErr(...b));
+  if (bad.length) return $(bad[0][0]).focus();
+  const body = { kind: "inquiry", name, phone, count: picks.length, items: pickLines(), total: picksTotal() }, sign = JSON.stringify(body);
+  if (lastAsk.sign !== sign) lastAsk = { sign, id: newId("ASK") };      // إعادة المحاولة بالرقم نفسه لا تكرر الصف
+  btn.disabled = true; const label = btn.textContent; btn.textContent = "جارٍ الإرسال…";
+  const result = await sendToSheet({ ...body, orderId: lastAsk.id }), st = $("askStatus");
+  btn.disabled = false; btn.textContent = label;
+  st.className = "status " + (result === "sent" ? "ok" : result === "failed" ? "bad" : ""); st.hidden = false;
+  st.textContent = result === "sent" ? `وصل استفسارك إلى المتجر برقم ${lastAsk.id}.`
+    : result === "failed" ? "لم يؤكد جدول المتجر وصول الاستفسار. أعد الإرسال، أو انسخه وأرسله عبر واتساب."
+    : "وضع العرض: لم يُرسل شيء إلى المتجر. يمكنك نسخ الاستفسار أو إرساله عبر واتساب.";
+}
+function buildInquiry() {
+  $("saved").querySelector("h2").tabIndex = -1;
+  $("waHint").textContent = STORE_WHATSAPP ? "يفتح واتساب والرسالة مكتوبة، ولا تُرسل حتى تضغط إرسال." : "يفتح واتساب والرسالة مكتوبة، وتختار أنت جهة الاتصال ثم ترسلها.";
+  $("askName").addEventListener("input", () => { clearErr("askName"); writeLetter(); });
+  $("askPhone").addEventListener("input", e => { clearErr("askPhone"); const v = digits(e.target.value); if (v !== e.target.value) e.target.value = v; });
+  $("askSend").onclick = e => sendInquiry(e.currentTarget);
+  $("askCopy").onclick = async e => {
+    const b = e.currentTarget; let ok = false;
+    try { await navigator.clipboard.writeText(inquiryText()); ok = true; }
+    catch { const r = document.createRange(); r.selectNodeContents($("letter")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { ok = document.execCommand("copy"); } catch {} }
+    b.textContent = ok ? "نُسخ الاستفسار" : "حدّدنا النص، انسخه الآن"; setTimeout(() => b.textContent = "انسخ الاستفسار", 2500);
+  };
+  renderPicks();
+}
+
 /* التشغيل */
 build(); drawAll();
 weaveIn($("heroCanvas"), heroPiece(), 1500);
 if (document.fonts) ['700 40px "Aref Ruqaa"', '400 40px Gulzar'].forEach(f => document.fonts.load(f, "ديار").then(drawAll).catch(() => {}));
 let wasNarrow = matchMedia("(max-width:640px)").matches;
-addEventListener("resize", () => { sizeLive(); const n = matchMedia("(max-width:640px)").matches; if (n !== wasNarrow) { wasNarrow = n; cancelAnimationFrame(running.get($("heroCanvas"))); drawPiece($("heroCanvas"), heroPiece()); } });
+addEventListener("resize", () => { const n = matchMedia("(max-width:640px)").matches; if (n !== wasNarrow) { wasNarrow = n; cancelAnimationFrame(running.get($("heroCanvas"))); drawPiece($("heroCanvas"), heroPiece()); } });

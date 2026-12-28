@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Gulzar&family=Zain:wght@400;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css">
-<script src="./app.js" defer></script>
+<link rel="stylesheet" href="./styles.css?v=2">
+<script src="./app.js?v=2" defer></script>
 </head>
 <body>
 <div class="notice">تصور مبدئي لفرع تركيا — نموذج عرض</div>
@@ -17,8 +17,9 @@
 <header class="wrap top">
   <a class="logo" href="#top" aria-label="ديار، أعلى الصفحة">ديار</a>
   <nav aria-label="أقسام الصفحة">
-    <a href="#ready">القطع الجاهزة</a>
+    <a href="#ready">القطع<span class="wide-only"> الجاهزة</span></a>
     <a href="#order">اطلب لوحتك</a>
+    <a href="#saved">مختاراتك <bdi class="badge" id="savedCount" hidden></bdi></a>
   </nav>
 </header>
 
@@ -42,7 +43,25 @@
     <div class="wrap">
       <h2>القطع الجاهزة</h2>
       <p class="lead">اختر قطعة كما هي، أو ابدأ منها وغيّر العبارة والسجادة والإطار.</p>
+      <div class="filter">
+        <fieldset class="seg" id="roomFilter"><legend class="vh">اعرض القطع حسب المكان</legend></fieldset>
+        <p id="roomCount" role="status"></p>
+      </div>
       <div class="shelf" id="shelf"></div>
+
+      <div class="viewer" id="viewer">
+        <h3>عاينها على جدارك</h3>
+        <div id="viewWall"></div>
+        <div class="viewer-bar">
+          <div class="viewer-name"><strong id="viewName"></strong><p id="viewSpec"></p></div>
+          <fieldset class="seg" id="viewSizes"><legend>قارن المقاس</legend></fieldset>
+          <p class="viewer-cost"><bdi id="viewCost" aria-live="polite"></bdi> <small>تقديري</small></p>
+          <div class="viewer-actions">
+            <button type="button" class="btn" id="viewOrder">اطلبها بهذا المقاس</button>
+            <button type="button" class="btn quiet save" id="viewSave"></button>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -54,7 +73,7 @@
     <form id="form" novalidate>
       <div class="studio">
         <div class="preview">
-          <div class="wall"><div class="fit" id="fit"><canvas id="live" role="img"></canvas></div></div>
+          <div id="liveWall"></div>
           <div class="pricebar">
             <span>السعر تقديري للتأكيد</span>
             <strong><bdi id="priceTop" aria-live="polite"></bdi></strong>
@@ -102,9 +121,38 @@
           <h3>ملخص السعر</h3>
           <dl class="rows" id="bill"></dl>
           <button class="btn" type="submit">تابع إلى تأكيد الدفع التجريبي</button>
+          <button class="btn quiet save" type="button" id="saveDesign"></button>
         </div>
       </div>
     </form>
+  </section>
+
+  <section class="saved" id="saved">
+    <div class="wrap">
+      <h2>مختاراتك</h2>
+      <p class="lead" id="savedLead"></p>
+      <ul class="picks" id="picks"></ul>
+      <div class="inquiry" id="inquiry" hidden>
+        <div>
+          <h3>استفسارك جاهز</h3>
+          <p class="letter" id="letter"></p>
+        </div>
+        <div>
+          <div class="fields">
+            <div class="field"><label for="askName">الاسم</label><input type="text" id="askName" maxlength="80" autocomplete="name" aria-describedby="askNameErr askHelp"><p class="err" id="askNameErr" hidden></p></div>
+            <div class="field"><label for="askPhone">رقم الجوال في تركيا</label><input type="tel" id="askPhone" maxlength="24" dir="ltr" autocomplete="tel" placeholder="05XX XXX XX XX" aria-describedby="askPhoneErr askHelp"><p class="err" id="askPhoneErr" hidden></p></div>
+          </div>
+          <p class="hint" id="askHelp">الاسم والرقم لازمان للإرسال المباشر فقط، ليتمكن المتجر من الرد عليك.</p>
+          <div class="actions">
+            <a class="btn" id="askWhatsapp" target="_blank" rel="noopener">أرسل عبر واتساب</a>
+            <button class="btn quiet" type="button" id="askCopy">انسخ الاستفسار</button>
+            <button class="btn quiet" type="button" id="askSend">أرسل إلى المتجر مباشرة</button>
+          </div>
+          <p class="hint" id="waHint"></p>
+          <p class="status" id="askStatus" role="status" hidden></p>
+        </div>
+      </div>
+    </div>
   </section>
 </main>
 
